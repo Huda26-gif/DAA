@@ -1,36 +1,39 @@
-#include <bits/stdc++.h>
-using namespace std;
+public:
+    // Constructor initializes the ADT.
+    CombinationGenerator(int total, int choose)
+        : n(total), k(choose), count(0) {}
 
-// Generate all k-element combinations chosen from 1..n.
-void generateCombinations(int n, int k, int start,
-                          vector<int>& current, long long& count) {
-    if ((int)current.size() == k) {
-        count++;
-        cout << "{ ";
-        for (int x : current) cout << x << " ";
-        cout << "}\n";
-        return;
+    // Validate the input values.
+    bool isValid() const {
+        return n >= 0 && k >= 0 && k <= n;
     }
-    int need = k - (int)current.size();
-    for (int x = start; x <= n - need + 1; x++) {
-        current.push_back(x);
-        generateCombinations(n, k, x + 1, current, count);
-        current.pop_back();
+
+    // Public operation to generate and display all combinations.
+    void generateAll() {
+        current.clear();
+        count = 0;
+        cout << "Combinations:\n";
+        generate(1);
+        cout << "Total combinations: " << count << "\n";
     }
-}
+
+    // Return the number of generated combinations.
+    long long getCount() const {
+        return count;
+    }
+};
 
 int main() {
     int n, k;
     cout << "Enter n and k: ";
     if (!(cin >> n >> k)) return 0;
-    if (n < 0 || k < 0 || k > n) {
+
+    CombinationGenerator generator(n, k);
+    if (!generator.isValid()) {
         cout << "Invalid input: require 0 <= k <= n.\n";
         return 0;
     }
-    vector<int> current;
-    long long count = 0;
-    cout << "Combinations:\n";
-    generateCombinations(n, k, 1, current, count);
-    cout << "Total combinations: " << count << "\n";
+
+    generator.generateAll();
     return 0;
 }

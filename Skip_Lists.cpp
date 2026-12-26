@@ -1,94 +1,112 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+// SkipList ADT: encapsulates randomized ordered-set operations.
 class SkipList {
-    static const int MAX_LEVEL = 6;
+private:
+    static constexpr int MAX_LEVEL = 6;
+
     struct Node {
         int key;
         vector<Node*> next;
-        Node(int value, int level) : key(value), next(level + 1, nullptr) {}
+        Node(int value, int nodeLevel) : key(value), next(nodeLevel + 1, nullptr) {}
     };
-    Node* head;
-    int level;
-    mt19937 rng{random_device{}()};
 
+    Node* head;
+    int currentLevel;
+    mt19937 rng;
+
+    // Private helper: choose a level with promotion probability approximately 1/2.
     int randomLevel() {
-        int lvl = 0;
-        while (lvl < MAX_LEVEL && (rng() % 2 == 0)) lvl++;
-        return lvl;
+        int nodeLevel = 0;
+        while (nodeLevel < MAX_LEVEL && (rng() % 2 == 0)) ++nodeLevel;
+        return nodeLevel;
+    }
+
+    // Private helper: locate predecessors of key at each active level.
+    void findPredecessors(int key, vector<Node*>& update) const {
+        Node* current = head;
+        for (int i = currentLevel; i >= 0; --i) {
+            while (current->next[i] && current->next[i]->key < key)
+                current = current->next[i];
+            update[i] = current;
+        }
     }
 
 public:
-    SkipList() : head(new Node(INT_MIN, MAX_LEVEL)), level(0) {}
+    // Constructor initializes an empty skip list.
+    SkipList() : head(new Node(INT_MIN, MAX_LEVEL)), currentLevel(0), rng(random_device{}()) {}
 
+    // Prevent unsafe shallow copies of owned nodes.
+SkipList(const SkipList&) = delete;
+    SkipList& operator=(const SkipList&) = delete;
+
+    // Public operation: search for a key.
     bool search(int key) const {
-        Node* cur = head;
-        for (int i = level; i >= 0; i--) {
-            while (cur->next[i] && cur->next[i]->key < key)
-                cur = cur->next[i];
+        Node* current = head;
+        for (int i = currentLevel; i >= 0; --i) {
+            while (current->next[i] && current->next[i]->key < key)
+                current = current->next[i];
         }
-        cur = cur->next[0];
-        return cur && cur->key == key;
+        current = current->next[0];
+        return current && current->key == key;
     }
 
-    void insert(int key) {
-        vector<Node*> update(MAX_LEVEL + 1);
-        Node* cur = head;
-        for (int i = level; i >= 0; i--) {
-            while (cur->next[i] && cur->next[i]->key < key)
-                cur = cur->next[i];
-            update[i] = cur;
+    // Public operation: insert a key; duplicate keys are ignored.
+    bool insert(int key) {
+        vector<Node*> update(MAX_LEVEL + 1, nullptr);
+        findPredecessors(key, update);
+        Node* current = update[0]->next[0];
+        if (current && current->key == key) return false;
+
+        int nodeLevel = randomLevel();
+        if (nodeLevel > currentLevel) {
+            for (int i = currentLevel + 1; i <= nodeLevel; ++i) update[i] = head;
+            currentLevel = nodeLevel;
         }
-        cur = cur->next[0];
-        if (cur && cur->key == key) {
-            cout << "Duplicate key ignored.\n";
-            return;
-        }
-        int newLevel = randomLevel();
-        if (newLevel > level) {
-            for (int i = level + 1; i <= newLevel; i++)
-                update[i] = head;
-            level = newLevel;
-        }
-        Node* node = new Node(key, newLevel);
-        for (int i = 0; i <= newLevel; i++) {
+
+        Node* node = new Node(key, nodeLevel);
+        for (int i = 0; i <= nodeLevel; ++i) {
             node->next[i] = update[i]->next[i];
             update[i]->next[i] = node;
         }
-    }
-
-    bool erase(int key) {
-        vector<Node*> update(MAX_LEVEL + 1);
-        Node* cur = head;
-        for (int i = level; i >= 0; i--) {
-            while (cur->next[i] && cur->next[i]->key < key)
-                cur = cur->next[i];
-            update[i] = cur;
-        }
-        cur = cur->next[0];
-        if (!cur || cur->key != key) return false;
-        for (int i = 0; i <= level; i++) {
-            if (update[i]->next[i] != cur) break;
-            update[i]->next[i] = cur->next[i];
-        }
-        delete cur;
-        while (level > 0 && head->next[level] == nullptr) level--;
         return true;
     }
 
-    void display() const {
-        cout << "Level 0 (sorted): ";
-        Node* cur = head->next[0];
-        while (cur) { cout << cur->key << " "; cur = cur->next[0]; }
-        cout << "\n";
+    // Public operation: delete a key; return false if it does not exist.
+    bool erase(int key) {
+        vector<Node*> update(MAX_LEVEL + 1, nullptr);
+        findPredecessors(key, update);
+        Node* target = update[0]->next[0];
+        if (!target || target->key != key) return false;
+
+        for (int i = 0; i <= currentLevel; ++i) {
+            if (update[i]->next[i] != target) break;
+            update[i]->next[i] = target->next[i];
+        }
+        delete target;
+        while (currentLevel > 0 && head->next[currentLevel] == nullptr) --currentLevel;
+        return true;
     }
 
+    // Public operation: display keys in ascending order.
+    void display() const {
+        cout << "Level 0 (sorted): ";
+        Node* current = head->next[0];
+        while (current) {
+            cout << current->key << ' ';
+            current = current->next[0];
+        }
+        cout << '\n';
+    }
+
+    // Destructor releases every node exactly once via level zero.
     ~SkipList() {
-        Node* cur = head;
-        while (cur) {
-            Node* nextNode = cur->next[0];
-            delete cur;
-            cur = nextNode;
+        Node* current = head;
+        while (current) {
+            Node* nextNode = current->next[0];
+            delete current;
+            current = nextNode;
         }
     }
 };
@@ -97,19 +115,22 @@ int main() {
     SkipList list;
     int q;
     cout << "Enter number of operations: ";
-    if (!(cin >> q)) return 0;
+    if (!(cin >> q) || q < 0) return 0;
     cout << "Operations: I x (insert), S x (search), D x (delete), P (print)\n";
+
     while (q--) {
-        char op; cin >> op;
-        if (op == 'I') {
-            int x; cin >> x; list.insert(x);
-        } else if (op == 'S') {
-            int x; cin >> x;
-            cout << (list.search(x) ? "Found\n" : "Not found\n");
-        } else if (op == 'D') {
-            int x; cin >> x;
-            cout << (list.erase(x) ? "Deleted\n" : "Key not found\n");
-        } else if (op == 'P') {
+        char operation;
+        if (!(cin >> operation)) break;
+        if (operation == 'I') {
+            int key; cin >> key;
+            cout << (list.insert(key) ? "Inserted\n" : "Duplicate key ignored.\n");
+        } else if (operation == 'S') {
+            int key; cin >> key;
+            cout << (list.search(key) ? "Found\n" : "Not found\n");
+        } else if (operation == 'D') {
+            int key; cin >> key;
+            cout << (list.erase(key) ? "Deleted\n" : "Key not found\n");
+        } else if (operation == 'P') {
             list.display();
         } else {
             cout << "Unknown operation.\n";

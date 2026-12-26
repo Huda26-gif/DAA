@@ -1,3 +1,31 @@
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// Abstract Data Type for generating k-element combinations.
+class CombinationGenerator {
+private:
+    int n, k;
+    vector<int> current;
+    long long count;
+
+    // Private recursive helper: backtracking with pruning.
+    void generate(int start) {
+        if ((int)current.size() == k) {
+            count++;
+            cout << "{ ";
+            for (int x : current) cout << x << " ";
+            cout << "}\n";
+            return;
+        }
+
+        int need = k - (int)current.size();
+        for (int x = start; x <= n - need + 1; x++) {
+            current.push_back(x);
+            generate(x + 1);
+            current.pop_back();
+        }
+    }
 public:
     // Constructor initializes the ADT.
     CombinationGenerator(int total, int choose)
